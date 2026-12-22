@@ -73,8 +73,9 @@ test("T41-5) readJwtClaims 解出 iat/exp；半程判据 + msUntilHalfLife 都�
   const claims = readJwtClaims(jwt(iat, exp))
   assert.deepEqual(claims, { iat, exp })
 
-  // 真机口径：还没到一半 ⇒ 还需正数天
-  const now = Math.floor(Date.now() / 1000)
+  // 固定"现在"在签发后 60 秒（还没到一半）⇒ 还需正数天。
+  // 不能用 Date.now()：真实时间越过这个固定 iat/exp 的半程后，用例会时间性地失败。
+  const now = iat + 60
   const left = msUntilHalfLife(claims.iat, claims.exp, now)
   assert.ok(left > 0, `还需 ${left} ms 到半程（应为正数天）`)
   assert.equal(pastHalfLife(claims.iat, claims.exp, now), false)
@@ -92,7 +93,8 @@ test("T41-6) 续期器：半程前零上游，过半才发 1 次", async (t) => 
   upsertAccount(dir, { llmToken: jwt(iat, exp), token: TOKEN, expire: 1 })
 
   let calls = 0
-  const nowSec = Math.floor(Date.now() / 1000)
+  // 固定"现在"在签发后 60 秒；用真实 Date.now() 会让用例随时间推移越过半程从而误失败。
+  const nowSec = iat + 60
   const refresh = makeRefresher({
     configDir: dir,
     log: { warn() {} },
